@@ -2,7 +2,7 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 4 de 11** — API ASP.NET Core com gerenciamento de transportadoras via Entity Framework Core e SQL Server. O cálculo de frete será implementado na etapa 5.
+**Em desenvolvimento · Etapa 5 de 11** — A API calcula e compara fretes das transportadoras ativas cadastradas no SQL Server. As simulações ainda não são gravadas no histórico.
 
 ## Ambiente local
 
@@ -46,6 +46,41 @@ Abra o [Swagger](http://127.0.0.1:5080/swagger/index.html) em Development ou con
 ```
 
 Se a consulta ao SQL Server falhar, a API retorna HTTP 503. Verifique `docker compose ps` e os logs da API. Para encerrar, pressione Ctrl+C no terminal da API e rode `docker compose stop`. Os dados permanecem no volume.
+
+## Simular um frete
+
+No [Swagger](http://127.0.0.1:5080/swagger/index.html), abra `POST /api/cotacoes`, selecione **Try it out** e envie o corpo abaixo. Use `?ordenarPor=preco` (padrão) ou `?ordenarPor=prazo`.
+
+```json
+{
+  "cepOrigem": "01001-000",
+  "cepDestino": "20040002",
+  "pesoKg": 1.25,
+  "alturaCm": 20,
+  "larguraCm": 20,
+  "comprimentoCm": 30
+}
+```
+
+### Regras fictícias
+
+1. Divida o volume em cm³ por 6.000 para obter o peso cubado em kg. Arredonde para cima ao grama inteiro. Use o maior entre esse peso e o peso real.
+2. Calcule `tarifa base + peso considerado × valor por kg`.
+3. O primeiro dígito de cada CEP define uma zona simulada. Se os dígitos diferirem, multiplique o subtotal por 1,20 e acrescente dois dias ao prazo base. Caso contrário, mantenha o subtotal e o prazo.
+4. Arredonde o valor final ao centavo mais próximo, com meio centavo para cima e mínimo de R$ 0,01.
+
+No exemplo, 12.000 cm³ correspondem a 2 kg. A Rota Serena cobra (8,50 + 2 × 2,10) × 1,20 = R$ 15,24, com prazo de 7 + 2 = 9 dias.
+
+| Oferta inicial | Frete | Prazo |
+| --- | ---: | ---: |
+| Rota Serena | R$ 15,24 | 9 dias |
+| Via Cedro | R$ 18,24 | 7 dias |
+| Ponte Azul | R$ 24,72 | 5 dias |
+| Vento Sul | R$ 34,08 | 4 dias |
+
+A resposta HTTP 200 inclui os pesos, os acréscimos e a lista `opcoes`. Os campos `maisBarata` e `maisRapida` indicam todas as vencedoras, inclusive em empates. A ordenação é crescente. O segundo critério desempata o primeiro e o ID desempata opções iguais.
+
+Os CEPs aceitam oito dígitos com hífen opcional após o quinto. O simulador verifica apenas o formato. Informe peso entre 0,001 e 999999,999 kg (até três casas decimais) e cada dimensão entre 0,01 e 300 cm (até duas casas). Dados ou ordenação inválidos retornam 400. Sem empresas ativas ou com prazo final acima do limite de um inteiro, a API retorna 409.
 
 ## Transportadoras
 
