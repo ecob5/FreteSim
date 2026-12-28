@@ -18,7 +18,11 @@ public class FreteSimContext(DbContextOptions<FreteSimContext> opcoes) : DbConte
         empresa.HasIndex(t => t.Nome).IsUnique();
 
         var cotacao = modelo.Entity<Cotacao>();
-        cotacao.Property(c => c.CriadaEmUtc).HasPrecision(3).HasDefaultValueSql("SYSUTCDATETIME()");
+        // datetime2 guarda o instante UTC sem registrar o fuso.
+        cotacao.Property(c => c.CriadaEmUtc)
+            .HasPrecision(3)
+            .HasDefaultValueSql("SYSUTCDATETIME()")
+            .HasConversion(data => data, data => DateTime.SpecifyKind(data, DateTimeKind.Utc));
         cotacao.Property(c => c.CepOrigem).IsUnicode(false).HasMaxLength(8);
         cotacao.Property(c => c.CepDestino).IsUnicode(false).HasMaxLength(8);
         cotacao.Property(c => c.PesoKg).HasPrecision(9, 3);

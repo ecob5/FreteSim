@@ -2,7 +2,7 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 5 de 11** — A API calcula e compara fretes das transportadoras ativas cadastradas no SQL Server. As simulações ainda não são gravadas no histórico.
+**Em desenvolvimento · Etapa 6 de 11** — A API calcula e compara fretes das transportadoras ativas e mantém o histórico de cada simulação no SQL Server.
 
 ## Ambiente local
 
@@ -78,9 +78,23 @@ No exemplo, 12.000 cm³ correspondem a 2 kg. A Rota Serena cobra (8,50 + 2 × 2,
 | Ponte Azul | R$ 24,72 | 5 dias |
 | Vento Sul | R$ 34,08 | 4 dias |
 
-A resposta HTTP 200 inclui os pesos, os acréscimos e a lista `opcoes`. Os campos `maisBarata` e `maisRapida` indicam todas as vencedoras, inclusive em empates. A ordenação é crescente. O segundo critério desempata o primeiro e o ID desempata opções iguais.
+A resposta HTTP 201 inclui `id`, `criadaEmUtc`, os pesos, os acréscimos e a lista `opcoes`. O cabeçalho `Location` aponta para a cotação salva. Os campos `maisBarata` e `maisRapida` indicam todas as vencedoras, inclusive em empates. A ordenação é crescente. O segundo critério desempata o primeiro e o ID desempata opções iguais.
 
 Os CEPs aceitam oito dígitos com hífen opcional após o quinto. O simulador verifica apenas o formato. Informe peso entre 0,001 e 999999,999 kg (até três casas decimais) e cada dimensão entre 0,01 e 300 cm (até duas casas). Dados ou ordenação inválidos retornam 400. Sem empresas ativas ou com prazo final acima do limite de um inteiro, a API retorna 409.
+
+## Histórico de cotações
+
+Cada POST válido cria uma nova cotação. O EF Core salva os dados da encomenda e suas ofertas em uma única transação. Os CEPs ficam sem hífen e as datas usam UTC.
+
+| Consulta | Resultado |
+| --- | --- |
+| `GET /api/cotacoes` | Lista as últimas 20 cotações, da mais recente para a mais antiga. |
+| `GET /api/cotacoes?pagina=2&tamanho=10` | Consulta a segunda página de dez registros. A página começa em 1 e o tamanho varia de 1 a 100. |
+| `GET /api/cotacoes/{id}` | Retorna os dados da encomenda e as ofertas originais, por preço. Aceita `?ordenarPor=prazo`. |
+
+Use o ID devolvido pelo POST. Uma página vazia retorna `[]`, um ID inexistente retorna 404 e parâmetros inválidos retornam 400. Para comparar novamente as mesmas ofertas, consulte o detalhe por GET. Repetir o POST simula outra entrega com as tarifas atuais.
+
+O resumo inclui a quantidade de ofertas, o menor preço e o menor prazo. Esses dois mínimos podem pertencer a empresas diferentes. O detalhe compara os preços e prazos gravados, mesmo que a transportadora tenha sido renomeada ou desativada. O histórico preserva a oferta final e as medidas originais. Os parâmetros intermediários do cálculo não são versionados.
 
 ## Transportadoras
 

@@ -34,6 +34,16 @@ public class CalculadoraFrete
             });
         }
 
+        var comparadas = Comparar(opcoes, ordenarPor);
+        return new CotacaoCalculada(pesoCubado, pesoConsiderado, acrescimoPercentual,
+            diasAdicionais, comparadas);
+    }
+
+    public List<OpcaoFrete> Comparar(List<OpcaoFrete> opcoes, string ordenarPor)
+    {
+        if (opcoes.Count == 0)
+            return [];
+
         var menorValor = opcoes.Min(o => o.ValorFrete);
         var menorPrazo = opcoes.Min(o => o.PrazoDias);
         foreach (var opcao in opcoes)
@@ -46,7 +56,6 @@ public class CalculadoraFrete
             ? opcoes.OrderBy(o => o.PrazoDias).ThenBy(o => o.ValorFrete)
             : opcoes.OrderBy(o => o.ValorFrete).ThenBy(o => o.PrazoDias);
 
-        return new CotacaoCalculada(pesoCubado, pesoConsiderado, acrescimoPercentual,
-            diasAdicionais, ordenadas.ThenBy(o => o.TransportadoraId).ToList());
+        return ordenadas.ThenBy(o => o.TransportadoraId).ToList();
     }
 }
