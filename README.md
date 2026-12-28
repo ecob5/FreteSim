@@ -2,7 +2,7 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 7 de 11** — A API calcula e compara fretes, mantém o histórico no SQL Server e retorna erros de validação por campo.
+**Em desenvolvimento · Etapa 8 de 11** — A API calcula e compara fretes, mantém o histórico no SQL Server e inclui consultas para analisar preços, prazos e participação das transportadoras.
 
 ## Ambiente local
 
@@ -146,6 +146,26 @@ Para reproduzir no Swagger, envie o exemplo de cotação com `pesoKg` igual a ze
 | 415 | Formato de corpo incompatível | Envie JSON com `Content-Type: application/json`. |
 | 500 | Falha interna inesperada | Consulte os logs locais da API. |
 | 503 | Falha de acesso ao SQL Server | Confira `docker compose ps`, a configuração de conexão e `GET /api/status`. |
+
+## Análise de fretes com SQL
+
+O arquivo [03-analise.sql](sql/03-analise.sql) consulta o histórico sem alterar os registros. Com o banco local em execução, rode na raiz do projeto pelo PowerShell.
+
+```powershell
+docker compose exec -T banco sh -c 'export SQLCMDPASSWORD=$MSSQL_SA_PASSWORD; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d FreteSim -W -i /scripts/03-analise.sql'
+```
+
+Também é possível abrir o arquivo em um cliente SQL conectado ao banco `FreteSim`. Para obter uma amostra em uma instalação nova, faça duas simulações pelo Swagger. Use o exemplo de cotação acima e depois repita com peso de 7 kg e destino `01002000`.
+
+| Consulta | O que observar |
+| --- | --- |
+| 1. Volume de cotações | Cada solicitação conta uma vez, independentemente do número de ofertas. |
+| 2. Preços das ofertas | Total de opções, média, mínimo e máximo em reais. |
+| 3. Comparação por empresa | Quantidade de cotações com participação, preço médio e prazo médio, em ordem crescente de preço médio. |
+| 4. Média dos menores preços | Usa um único valor por cotação com ofertas, mesmo em caso de empate. |
+| 5. Ofertas mais baratas | Exibe todas as empresas empatadas pelo menor preço em cada simulação, com o nome e o prazo da época. |
+
+Com apenas as duas simulações sugeridas e as quatro transportadoras iniciais, a média das oito ofertas é R$ 27,21. Escolhendo o menor preço de cada cotação, a média é R$ 19,22. São valores simulados. O sistema não registra contratação ou pagamento. Compare as médias das empresas levando em conta o número e o perfil das encomendas atendidas.
 
 ## Modelo relacional
 
