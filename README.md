@@ -2,7 +2,7 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 3 de 11** — API ASP.NET Core conectada ao SQL Server via Entity Framework Core. O endpoint disponível verifica a conexão. O cadastro e o cálculo entram nas próximas etapas.
+**Em desenvolvimento · Etapa 4 de 11** — API ASP.NET Core com gerenciamento de transportadoras via Entity Framework Core e SQL Server. O cálculo de frete será implementado na etapa 5.
 
 ## Ambiente local
 
@@ -46,6 +46,31 @@ Abra o [Swagger](http://127.0.0.1:5080/swagger/index.html) em Development ou con
 ```
 
 Se a consulta ao SQL Server falhar, a API retorna HTTP 503. Verifique `docker compose ps` e os logs da API. Para encerrar, pressione Ctrl+C no terminal da API e rode `docker compose stop`. Os dados permanecem no volume.
+
+## Transportadoras
+
+| Método | Rota | Resultado |
+| --- | --- | --- |
+| GET | `/api/transportadoras` | Lista por nome. Use `?ativa=true` ou `?ativa=false` para filtrar. |
+| GET | `/api/transportadoras/{id}` | Consulta uma empresa, inclusive inativa. |
+| POST | `/api/transportadoras` | Cria uma empresa ativa e retorna 201 com o endereço no cabeçalho Location. |
+| PUT | `/api/transportadoras/{id}` | Substitui os quatro campos de cadastro e preserva a situação atual. |
+| PATCH | `/api/transportadoras/{id}/situacao` | Recebe `{"ativa":false}` para desativar ou `{"ativa":true}` para reativar. |
+
+Exemplo para POST e PUT no [Swagger](http://127.0.0.1:5080/swagger/index.html)
+
+```json
+{
+  "nome": "Serra Express",
+  "tarifaBase": 12.50,
+  "valorPorKg": 2.30,
+  "prazoBaseDias": 4
+}
+```
+
+Use o ID retornado pelo POST nas próximas chamadas. O nome é obrigatório, único e limitado a 100 caracteres. Cada tarifa aceita de R$ 0 a R$ 99.999.999,99 com até duas casas decimais. Pelo menos uma deve ser positiva. O prazo é um número inteiro de dias a partir de 1.
+
+O servidor responde com 400 para dados inválidos, 404 para um ID inexistente e 409 para nome duplicado. O cadastro permanece disponível para consulta após a desativação.
 
 ## Modelo relacional
 
