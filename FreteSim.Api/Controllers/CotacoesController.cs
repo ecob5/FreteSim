@@ -9,13 +9,15 @@ using Microsoft.EntityFrameworkCore;
 namespace FreteSim.Api.Controllers;
 
 [ApiController]
+[ProducesResponseType<ProblemDetails>(500)]
+[ProducesResponseType<ProblemDetails>(503)]
 [Route("api/cotacoes")]
 public class CotacoesController(FreteSimContext contexto, CalculadoraFrete calculadora) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType<CotacaoRegistrada>(201)]
-    [ProducesResponseType(400)]
-    [ProducesResponseType(409)]
+    [ProducesResponseType<ValidationProblemDetails>(400)]
+    [ProducesResponseType<ProblemDetails>(409)]
     public async Task<ActionResult<CotacaoRegistrada>> Calcular(
         DadosCotacao dados,
         CancellationToken cancelamento,
@@ -70,6 +72,8 @@ public class CotacoesController(FreteSimContext contexto, CalculadoraFrete calcu
     }
 
     [HttpGet]
+    [ProducesResponseType<List<ResumoCotacao>>(200)]
+    [ProducesResponseType<ValidationProblemDetails>(400)]
     public async Task<List<ResumoCotacao>> Listar(CancellationToken cancelamento,
         [FromQuery, Range(1, 1000000)] int pagina = 1,
         [FromQuery, Range(1, 100)] int tamanho = 20)
@@ -88,8 +92,8 @@ public class CotacoesController(FreteSimContext contexto, CalculadoraFrete calcu
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<DetalheCotacao>(200)]
-    [ProducesResponseType(400)]
-    [ProducesResponseType(404)]
+    [ProducesResponseType<ValidationProblemDetails>(400)]
+    [ProducesResponseType<ProblemDetails>(404)]
     public async Task<ActionResult<DetalheCotacao>> Buscar(int id, CancellationToken cancelamento,
         [FromQuery, AllowedValues("preco", "prazo", ErrorMessage = "Use preco ou prazo.")] string ordenarPor = "preco")
     {
@@ -98,7 +102,7 @@ public class CotacoesController(FreteSimContext contexto, CalculadoraFrete calcu
             .FirstOrDefaultAsync(c => c.Id == id, cancelamento);
 
         if (cotacao is null)
-            return NotFound();
+            return Problem(statusCode: 404, title: "Cotação não encontrada.");
 
         // Compare somente as ofertas originais, mesmo se a empresa mudou ou foi desativada.
         var opcoes = cotacao.Resultados.Select(r => new OpcaoFrete

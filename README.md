@@ -2,7 +2,7 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 6 de 11** — A API calcula e compara fretes das transportadoras ativas e mantém o histórico de cada simulação no SQL Server.
+**Em desenvolvimento · Etapa 7 de 11** — A API calcula e compara fretes, mantém o histórico no SQL Server e retorna erros de validação por campo.
 
 ## Ambiente local
 
@@ -120,6 +120,32 @@ Exemplo para POST e PUT no [Swagger](http://127.0.0.1:5080/swagger/index.html)
 Use o ID retornado pelo POST nas próximas chamadas. O nome é obrigatório, único e limitado a 100 caracteres. Cada tarifa aceita de R$ 0 a R$ 99.999.999,99 com até duas casas decimais. Pelo menos uma deve ser positiva. O prazo é um número inteiro de dias a partir de 1.
 
 O servidor responde com 400 para dados inválidos, 404 para um ID inexistente e 409 para nome duplicado. O cadastro permanece disponível para consulta após a desativação.
+
+## Validação e respostas de erro
+
+A API usa `application/problem+json`. Leia `title` para obter a mensagem em português e `errors` para associar as correções aos campos. O identificador `traceId` distingue a requisição. Em particular, o conflito de nome duplicado agora usa `title` em vez de `mensagem`.
+
+Para reproduzir no Swagger, envie o exemplo de cotação com `pesoKg` igual a zero. Abaixo estão os principais campos da resposta HTTP 400.
+
+```json
+{
+  "title": "Confira os dados informados.",
+  "status": 400,
+  "errors": {
+    "pesoKg": ["Informe de 0,001 a 999999,999 kg, com até três casas decimais."]
+  }
+}
+```
+
+| HTTP | Quando ocorre | Como investigar |
+| --- | --- | --- |
+| 400 | Dados ou parâmetros inválidos | Confira `errors`. A chave `corpo` indica problema com o JSON enviado. |
+| 404 | Rota ou registro inexistente | Confira o endereço e o ID na listagem. |
+| 405 | Método incompatível com a rota | Confira o verbo HTTP no Swagger. |
+| 409 | Conflito com os dados atuais | Confira o nome da empresa, a disponibilidade e os prazos conforme a mensagem. |
+| 415 | Formato de corpo incompatível | Envie JSON com `Content-Type: application/json`. |
+| 500 | Falha interna inesperada | Consulte os logs locais da API. |
+| 503 | Falha de acesso ao SQL Server | Confira `docker compose ps`, a configuração de conexão e `GET /api/status`. |
 
 ## Modelo relacional
 

@@ -8,10 +8,14 @@ using Microsoft.EntityFrameworkCore;
 namespace FreteSim.Api.Controllers;
 
 [ApiController]
+[ProducesResponseType<ProblemDetails>(500)]
+[ProducesResponseType<ProblemDetails>(503)]
 [Route("api/transportadoras")]
 public class TransportadorasController(FreteSimContext contexto) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<List<Transportadora>>(200)]
+    [ProducesResponseType<ValidationProblemDetails>(400)]
     public async Task<List<Transportadora>> Listar([FromQuery] bool? ativa, CancellationToken cancelamento)
     {
         var consulta = contexto.Transportadoras.AsNoTracking();
@@ -24,69 +28,69 @@ public class TransportadorasController(FreteSimContext contexto) : ControllerBas
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<Transportadora>(200)]
-    [ProducesResponseType(404)]
+    [ProducesResponseType<ProblemDetails>(404)]
     public async Task<ActionResult<Transportadora>> Buscar(int id, CancellationToken cancelamento)
     {
         var empresa = await contexto.Transportadoras.AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == id, cancelamento);
 
-        return empresa is null ? NotFound() : Ok(empresa);
+        return empresa is null ? Problem(statusCode: 404, title: "Transportadora não encontrada.") : Ok(empresa);
     }
 
     [HttpPost]
     [ProducesResponseType<Transportadora>(201)]
-    [ProducesResponseType(400)]
-    [ProducesResponseType(409)]
+    [ProducesResponseType<ValidationProblemDetails>(400)]
+    [ProducesResponseType<ProblemDetails>(409)]
     public async Task<ActionResult<Transportadora>> Cadastrar(DadosTransportadora dados, CancellationToken cancelamento)
     {
         var empresa = new Transportadora
         {
             Nome = dados.Nome.Trim(),
-            TarifaBase = dados.TarifaBase,
-            ValorPorKg = dados.ValorPorKg,
+            TarifaBase = dados.TarifaBase!.Value,
+            ValorPorKg = dados.ValorPorKg!.Value,
             PrazoBaseDias = dados.PrazoBaseDias
         };
 
         contexto.Transportadoras.Add(empresa);
         if (!await SalvarCadastro(cancelamento))
-            return Conflict(new { mensagem = "Já existe uma transportadora com esse nome." });
+            return Problem(statusCode: 409, title: "Já existe uma transportadora com esse nome.");
 
         return CreatedAtAction(nameof(Buscar), new { id = empresa.Id }, empresa);
     }
 
     [HttpPut("{id:int}")]
     [ProducesResponseType<Transportadora>(200)]
-    [ProducesResponseType(400)]
-    [ProducesResponseType(404)]
-    [ProducesResponseType(409)]
+    [ProducesResponseType<ValidationProblemDetails>(400)]
+    [ProducesResponseType<ProblemDetails>(404)]
+    [ProducesResponseType<ProblemDetails>(409)]
     public async Task<ActionResult<Transportadora>> Atualizar(int id, DadosTransportadora dados, CancellationToken cancelamento)
     {
         var empresa = await contexto.Transportadoras.FindAsync([id], cancelamento);
         if (empresa is null)
-            return NotFound();
+            return Problem(statusCode: 404, title: "Transportadora não encontrada.");
 
         empresa.Nome = dados.Nome.Trim();
-        empresa.TarifaBase = dados.TarifaBase;
-        empresa.ValorPorKg = dados.ValorPorKg;
+        empresa.TarifaBase = dados.TarifaBase!.Value;
+        empresa.ValorPorKg = dados.ValorPorKg!.Value;
         empresa.PrazoBaseDias = dados.PrazoBaseDias;
 
         if (!await SalvarCadastro(cancelamento))
-            return Conflict(new { mensagem = "Já existe uma transportadora com esse nome." });
+            return Problem(statusCode: 409, title: "Já existe uma transportadora com esse nome.");
 
         return Ok(empresa);
     }
 
     [HttpPatch("{id:int}/situacao")]
     [ProducesResponseType<Transportadora>(200)]
-    [ProducesResponseType(400)]
-    [ProducesResponseType(404)]
+    [ProducesResponseType<ValidationProblemDetails>(400)]
+    [ProducesResponseType<ProblemDetails>(404)]
     public async Task<ActionResult<Transportadora>> AlterarSituacao(int id, SituacaoTransportadora dados, CancellationToken cancelamento)
     {
         var empresa = await contexto.Transportadoras.FindAsync([id], cancelamento);
         if (empresa is null)
-            return NotFound();
+            return Problem(statusCode: 404, title: "Transportadora não encontrada.");
 
-        empresa.Ativa = dados.Ativa;
+        empresa.Ativa = dados.Ativa!.Value;
         await contexto.SaveChangesAsync(cancelamento);
         return Ok(empresa);
     }
