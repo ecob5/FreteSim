@@ -2,7 +2,7 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 2 de 11** — Modelo relacional e dados iniciais. A solução ainda não contém uma API executável.
+**Em desenvolvimento · Etapa 3 de 11** — API ASP.NET Core conectada ao SQL Server via Entity Framework Core. O endpoint disponível verifica a conexão. O cadastro e o cálculo entram nas próximas etapas.
 
 ## Ambiente local
 
@@ -10,16 +10,42 @@ Simulador de fretes para comparar preços e prazos de transportadoras fictícias
 - Docker com suporte a contêineres Linux para o SQL Server 2022 Developer.
 - Editor de preferência, como VS Code com C# Dev Kit.
 
-Na raiz do repositório, confira o ambiente com o Docker em execução.
+### Primeira execução no PowerShell
+
+Na raiz do repositório, com o Docker em execução e o SDK 10 no PATH, confirme a versão e restaure as dependências.
 
 ```sh
 dotnet --version
-dotnet sln FreteSim.slnx list
-docker info --format '{{.OSType}}'
-docker pull mcr.microsoft.com/mssql/server:2022-latest
+dotnet restore
 ```
 
-O SDK deve ser da série 10.0 e o Docker deve indicar `linux`. A solução começa vazia. O último comando baixa a imagem sem iniciar o banco.
+Leia os [termos do SQL Server Developer](https://aka.ms/useterms). Se concordar, crie o arquivo local de configuração e prepare uma instância nova.
+
+```powershell
+if (!(Test-Path .env)) {
+    "ACCEPT_EULA=Y`nMSSQL_SA_PASSWORD=Aa9!$([guid]::NewGuid().ToString('N'))" | Set-Content .env -Encoding ascii
+}
+docker compose up -d --wait
+./preparar-banco.ps1
+dotnet run --project FreteSim.Api
+```
+
+Execute o script de preparação **uma única vez** em uma instância nova. Ele cria o banco, roda os dois scripts SQL, cria o login de leitura e escrita da API e grava a conexão em User Secrets. As senhas ficam fora do Git. Guarde o arquivo `.env` enquanto usar o volume do banco. A conexão usa certificado local com `TrustServerCertificate=True` apenas para desenvolvimento.
+
+### Próximas execuções
+
+```powershell
+docker compose up -d --wait
+dotnet run --project FreteSim.Api
+```
+
+Abra o [Swagger](http://127.0.0.1:5080/swagger/index.html) em Development ou consulte [GET /api/status](http://127.0.0.1:5080/api/status). A API conta os registros em Transportadoras. Com os dados iniciais, a resposta é HTTP 200.
+
+```json
+{"banco":"conectado","transportadoras":4}
+```
+
+Se a consulta ao SQL Server falhar, a API retorna HTTP 503. Verifique `docker compose ps` e os logs da API. Para encerrar, pressione Ctrl+C no terminal da API e rode `docker compose stop`. Os dados permanecem no volume.
 
 ## Modelo relacional
 
@@ -39,7 +65,9 @@ Cada tabela possui uma chave primária `Id`. Duas chaves estrangeiras ligam cada
 
 Para consultar o histórico, leia o nome, o valor e o prazo de `ResultadosCotacoes`. O cadastro pode mudar depois. Uma transportadora com ofertas registradas deve ser desativada para preservar os vínculos.
 
-### Como verificar no SQL Server
+### Verificação manual em outra base vazia
+
+O script de preparação já executa estes passos no Docker. O esquema é mantido em SQL e mapeado pelo EF Core.
 
 1. Em uma instância de desenvolvimento do SQL Server 2022, crie um banco vazio com `CREATE DATABASE FreteSim;`. Selecione esse banco antes de executar os arquivos.
 2. Execute [01-modelo.sql](sql/01-modelo.sql) uma única vez. O script cria as tabelas e insere quatro transportadoras fictícias na mesma transação.

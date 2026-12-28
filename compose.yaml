@@ -1,0 +1,20 @@
+services:
+  banco:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Confirme os termos do SQL Server Developer}
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Defina a senha local}
+    ports:
+      - "127.0.0.1:14333:1433"
+    volumes:
+      - dados:/var/opt/mssql
+      - ./sql:/scripts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=$$MSSQL_SA_PASSWORD /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' -b"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+volumes:
+  dados:

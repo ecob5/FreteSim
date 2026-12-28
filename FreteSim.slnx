@@ -1,2 +1,3 @@
 <Solution>
+  <Project Path="FreteSim.Api/FreteSim.Api.csproj" />
 </Solution>
