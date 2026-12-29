@@ -13,3 +13,4 @@ appsettings.Local.json
 *.ldf
 *.bak
 GUIA_DE_ESTUDOS.md
+/_site/

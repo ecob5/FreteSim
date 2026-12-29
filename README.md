@@ -1,5 +1,9 @@
 # FreteSim
 
+**[Experimentar o FreteSim no navegador →](https://ecob5.github.io/FreteSim/)**
+
+A demonstração do GitHub Pages roda em JavaScript com quatro transportadoras fictícias. As cotações ficam no `localStorage` do navegador e podem ser removidas em **Histórico → Apagar histórico local**. A versão completa usa a API em C# e o SQL Server. Os dois históricos são independentes.
+
 **Simulador de fretes em C# e SQL Server.** Informe os CEPs, o peso e as dimensões de uma encomenda para comparar preços e prazos de transportadoras fictícias. O FreteSim destaca todas as opções empatadas e preserva as ofertas originais mesmo que o cadastro mude.
 
 [Instalação](#ambiente-local) · [API](#api-rest) · [Cálculo](#simular-um-frete) · [Banco de dados](#modelo-relacional) · [Análise SQL](#análise-de-fretes-com-sql) · [Testes](#testes-automatizados)
@@ -41,6 +45,14 @@ flowchart LR
 | [wwwroot](FreteSim.Api/wwwroot) | Formulário, comparação e histórico no navegador |
 | [sql](sql), [compose.yaml](compose.yaml) e [preparar-banco.ps1](preparar-banco.ps1) | Banco local, esquema, dados iniciais e relatórios |
 | [FreteSim.Tests](FreteSim.Tests) | Testes unitários da calculadora e das validações |
+
+## Demonstração no GitHub Pages
+
+Abra a [demo pública](https://ecob5.github.io/FreteSim/) sem instalar dependências. A primeira tela usa um exemplo que não ocupa o histórico. Clique em **Calcular frete** para salvar uma simulação no navegador. Se o armazenamento estiver bloqueado, os resultados ficam apenas na memória da página. Limpar os dados do site remove o histórico. Use CEPs de exemplo.
+
+O [workflow do Pages](.github/workflows/pages.yml) testa as regras da demo e publica uma cópia estática da interface quando a pasta `demo`, a interface ou o workflow mudam na branch `main`. O [gerador](demo/gerar.mjs) substitui a comunicação HTTP pelo [armazenamento local](demo/local.mjs) somente na cópia. As [tarifas da demo](demo/frete.mjs) são fixas e precisam acompanhar eventuais mudanças nas regras do projeto.
+
+Para conferir a versão estática com Node.js 24, execute `node --test demo/frete.test.mjs` e `node demo/gerar.mjs`. Sirva apenas a pasta `_site` com um servidor HTTP estático. A aplicação .NET continua usando a interface original em `wwwroot`.
 
 ## Ambiente local
 

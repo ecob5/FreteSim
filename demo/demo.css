@@ -1,0 +1,33 @@
+.demo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #4a5970;
+  margin: -4px 0 20px;
+}
+.demo strong {
+  padding: 4px 10px;
+  color: #a6360b;
+  background: #ffeadb;
+  border-radius: 6px;
+  font-size: 12px;
+}
+#apagar {
+  display: block;
+  margin: 12px auto 18px;
+  font-size: 13px;
+  color: #a6360b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 650px) {
+  .demo {
+    font-size: 12px;
+    margin: 0 0 15px;
+  }
+  .demo strong {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+}
