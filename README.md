@@ -1,24 +1,61 @@
 # FreteSim
 
-Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
+**Simulador de fretes em C# e SQL Server.** Informe os CEPs, o peso e as dimensões de uma encomenda para comparar preços e prazos de transportadoras fictícias. O FreteSim destaca todas as opções empatadas e preserva as ofertas originais mesmo que o cadastro mude.
 
-**Em desenvolvimento · Etapa 10 de 11** — A interface responsiva consome a API em C# para comparar ofertas e consultar o histórico salvo no SQL Server. A suíte xUnit verifica o cálculo e as validações.
+[Instalação](#ambiente-local) · [API](#api-rest) · [Cálculo](#simular-um-frete) · [Banco de dados](#modelo-relacional) · [Análise SQL](#análise-de-fretes-com-sql) · [Testes](#testes-automatizados)
 
 ![Simulador FreteSim com empate no menor preço e destaque para a entrega mais rápida](docs/simulador.png)
 
-[Visualizar a versão para celular](docs/celular.png)
+[Ver a interface no celular](docs/celular.png)
+
+## O que o simulador compara
+
+Uma tarifa inicial baixa pode deixar de ser vantajosa à medida que o peso aumenta. Para uma caixa de 20 × 20 × 30 cm na mesma zona, as duas ofertas mais econômicas do cadastro inicial variam conforme o peso.
+
+| Peso real | Rota Serena · 7 dias | Via Cedro · 5 dias | Menor preço |
+| ---: | ---: | ---: | --- |
+| 6 kg | R$ 21,10 | R$ 21,60 | Rota Serena |
+| 7 kg | R$ 23,20 | R$ 23,20 | Empate |
+| 8 kg | R$ 25,30 | R$ 24,80 | Via Cedro |
+
+A interface permite ordenar por preço ou prazo, inverter os CEPs e consultar cotações anteriores. Pelo Swagger, também é possível cadastrar transportadoras, alterar tarifas e prazos ou desativar uma empresa. As consultas SQL comparam os dados acumulados.
+
+## Arquitetura
+
+O ASP.NET Core serve a interface em HTML, CSS e JavaScript e expõe a API REST no mesmo endereço. A aplicação usa .NET 10, EF Core 10 com o provedor de SQL Server, SQL Server 2022 Developer em Docker Compose, Swagger com Swashbuckle e testes em xUnit.
+
+```mermaid
+flowchart LR
+    UI[Interface ou Swagger] -->|HTTP e JSON| API[Controllers]
+    API -->|Dados validados| Calc[CalculadoraFrete]
+    API -->|Consultas e gravação| EF[FreteSimContext]
+    EF --> SQL[(SQL Server)]
+```
+
+| Caminho | Responsabilidade |
+| --- | --- |
+| [Program.cs](FreteSim.Api/Program.cs) e [ErrosApi.cs](FreteSim.Api/ErrosApi.cs) | Configuração dos serviços, rotas, arquivos estáticos e erros HTTP |
+| [Controllers](FreteSim.Api/Controllers) e [DTOs](FreteSim.Api/DTOs) | Operações HTTP, validação da entrada e formato das respostas |
+| [CalculadoraFrete.cs](FreteSim.Api/Services/CalculadoraFrete.cs) | Cálculo das ofertas, classificação e desempate em memória |
+| [Models](FreteSim.Api/Models) e [Data](FreteSim.Api/Data) | Entidades, relacionamentos e mapeamento no EF Core |
+| [wwwroot](FreteSim.Api/wwwroot) | Formulário, comparação e histórico no navegador |
+| [sql](sql), [compose.yaml](compose.yaml) e [preparar-banco.ps1](preparar-banco.ps1) | Banco local, esquema, dados iniciais e relatórios |
+| [FreteSim.Tests](FreteSim.Tests) | Testes unitários da calculadora e das validações |
 
 ## Ambiente local
 
 - [SDK do .NET 10](https://dotnet.microsoft.com/pt-br/download/dotnet/10.0) e Git.
 - Docker com suporte a contêineres Linux para o SQL Server 2022 Developer.
-- Editor de preferência, como VS Code com C# Dev Kit.
+- PowerShell 7 para o script de preparação. O ambiente de referência é Windows com Docker Desktop em modo Linux.
+- Portas locais livres `5080` para a API e `14333` para o SQL Server. O primeiro uso baixa os pacotes NuGet e a imagem do banco.
 
 ### Primeira execução no PowerShell
 
-Na raiz do repositório, com o Docker em execução e o SDK 10 no PATH, confirme a versão e restaure as dependências.
+Com o Docker iniciado e o SDK 10 no PATH, clone o repositório e restaure as dependências. Se já estiver na raiz do projeto, comece em `dotnet --version`.
 
-```sh
+```powershell
+git clone https://github.com/ecob5/FreteSim.git
+Set-Location FreteSim
 dotnet --version
 dotnet restore
 ```
@@ -34,7 +71,7 @@ docker compose up -d --wait
 dotnet run --project FreteSim.Api
 ```
 
-Execute o script de preparação **uma única vez** em uma instância nova. Ele cria o banco, roda os dois scripts SQL, cria o login de leitura e escrita da API e grava a conexão em User Secrets. As senhas ficam fora do Git. Guarde o arquivo `.env` enquanto usar o volume do banco. A conexão usa certificado local com `TrustServerCertificate=True` apenas para desenvolvimento.
+Execute o script de preparação **uma única vez** em uma instância nova. Ele cria o banco, executa `01-modelo.sql` e `02-verificar.sql`, cria o login de leitura e escrita da API e grava a conexão em User Secrets. O cadastro inicial contém quatro empresas ativas e nenhuma cotação. As senhas ficam fora do Git. Guarde o arquivo `.env` enquanto usar o volume do banco. A conexão usa certificado local com `TrustServerCertificate=True` apenas para desenvolvimento.
 
 ### Próximas execuções
 
@@ -49,27 +86,7 @@ Abra o [Swagger](http://127.0.0.1:5080/swagger/index.html) em Development ou con
 {"banco":"conectado","transportadoras":4}
 ```
 
-Se a consulta ao SQL Server falhar, a API retorna HTTP 503. Verifique `docker compose ps` e os logs da API. Para encerrar, pressione Ctrl+C no terminal da API e rode `docker compose stop`. Os dados permanecem no volume.
-
-## Testes automatizados
-
-Na raiz do projeto, com o SDK do .NET 10, execute os testes em memória. A primeira execução restaura os pacotes NuGet. A suíte dispensa Docker, SQL Server, credenciais e servidor HTTP.
-
-```sh
-dotnet test -c Release
-```
-
-Os 30 casos estão organizados em três arquivos.
-
-| Arquivo | Casos | Regras verificadas |
-| --- | ---: | --- |
-| [CalculadoraFreteTests.cs](FreteSim.Tests/CalculadoraFreteTests.cs) | 8 | Peso real e cubado, zonas, tarifas, arredondamento, valor mínimo e limite de prazo |
-| [ComparacaoTests.cs](FreteSim.Tests/ComparacaoTests.cs) | 6 | Menor preço e prazo, ordenação, empates e lista vazia |
-| [ValidacaoTests.cs](FreteSim.Tests/ValidacaoTests.cs) | 16 | Peso, dimensões, CEPs, tarifas e situação da transportadora |
-
-Para executar somente os cenários que verificam como o peso altera a oferta mais barata, use `dotnet test -c Release --filter "FullyQualifiedName~PesoDefineMenorPreco"`. Para gerar o relatório de cobertura em `FreteSim.Tests/TestResults`, use `dotnet test -c Release --collect:"XPlat Code Coverage"`.
-
-A suíte testa o serviço de cálculo e as validações dos DTOs. As verificações de HTTP, persistência e navegador são separadas. Se o Windows indicar que o executável está em uso, encerre a instância da API com Ctrl+C antes de recompilar na mesma configuração.
+Se o banco estiver indisponível, a API pode retornar HTTP 503. Verifique `docker compose ps` e os logs da API. Para encerrar, pressione Ctrl+C no terminal da API e rode `docker compose stop`. Os dados permanecem no volume.
 
 ## Interface web
 
@@ -81,6 +98,24 @@ Depois de iniciar a aplicação, abra o [simulador](http://127.0.0.1:5080/) ou o
 4. Alterne entre **Menor preço** e **Menor prazo** para ordenar as ofertas já recebidas. Abra **Histórico** para consultar uma cotação anterior sem criar uma nova.
 
 Os dados locais são compartilhados entre quem usa essa instância. Use dados fictícios para demonstração. A fonte [Manrope](FreteSim.Api/wwwroot/fonts/OFL.txt) está incluída sob a SIL Open Font License 1.1.
+
+## API REST
+
+Base local `http://127.0.0.1:5080`. Envie corpos em JSON com `Content-Type: application/json`. A documentação interativa e o [documento OpenAPI](http://127.0.0.1:5080/swagger/v1/swagger.json) ficam disponíveis em Development.
+
+| Método e rota | Entrada | Sucesso | Erros de entrada ou negócio |
+| --- | --- | --- | --- |
+| `GET /api/status` | Sem parâmetros | 200 · conexão e total de empresas | 503 se o banco estiver indisponível |
+| `POST /api/cotacoes` | Encomenda e `ordenarPor` opcional | 201 · ID, data, pesos, acréscimos e ofertas | 400, 409 |
+| `GET /api/cotacoes` | `pagina` e `tamanho` opcionais | 200 · lista de resumos | 400 |
+| `GET /api/cotacoes/{id}` | ID e `ordenarPor` opcional | 200 · encomenda e ofertas originais | 400, 404 |
+| `GET /api/transportadoras` | `ativa` opcional | 200 · lista por nome | 400 |
+| `GET /api/transportadoras/{id}` | ID | 200 · cadastro atual | 404 |
+| `POST /api/transportadoras` | Cadastro | 201 · empresa ativa e cabeçalho `Location` | 400, 409 |
+| `PUT /api/transportadoras/{id}` | ID e cadastro completo | 200 · cadastro atualizado, mantendo a situação | 400, 404, 409 |
+| `PATCH /api/transportadoras/{id}/situacao` | ID e `{"ativa":false}` ou `{"ativa":true}` | 200 · cadastro com a nova situação | 400, 404 |
+
+Consulte também os [erros comuns](#validação-e-respostas-de-erro).
 
 ## Simular um frete
 
@@ -97,6 +132,25 @@ No [Swagger](http://127.0.0.1:5080/swagger/index.html), abra `POST /api/cotacoes
 }
 ```
 
+Exemplo de resposta com as quatro transportadoras iniciais. O ID e o horário variam a cada gravação.
+
+```json
+{
+  "id": 2,
+  "criadaEmUtc": "2026-12-28T21:18:18.717Z",
+  "pesoCubadoKg": 2,
+  "pesoConsideradoKg": 2,
+  "acrescimoPercentual": 20,
+  "diasAdicionais": 2,
+  "opcoes": [
+    { "transportadoraId": 1, "nomeTransportadora": "Rota Serena", "valorFrete": 15.24, "prazoDias": 9, "maisBarata": true, "maisRapida": false },
+    { "transportadoraId": 2, "nomeTransportadora": "Via Cedro", "valorFrete": 18.24, "prazoDias": 7, "maisBarata": false, "maisRapida": false },
+    { "transportadoraId": 3, "nomeTransportadora": "Ponte Azul", "valorFrete": 24.72, "prazoDias": 5, "maisBarata": false, "maisRapida": false },
+    { "transportadoraId": 4, "nomeTransportadora": "Vento Sul", "valorFrete": 34.08, "prazoDias": 4, "maisBarata": false, "maisRapida": true }
+  ]
+}
+```
+
 ### Regras fictícias
 
 1. Divida o volume em cm³ por 6.000 para obter o peso cubado em kg. Arredonde para cima ao grama inteiro. Use o maior entre esse peso e o peso real.
@@ -106,14 +160,7 @@ No [Swagger](http://127.0.0.1:5080/swagger/index.html), abra `POST /api/cotacoes
 
 No exemplo, 12.000 cm³ correspondem a 2 kg. A Rota Serena cobra (8,50 + 2 × 2,10) × 1,20 = R$ 15,24, com prazo de 7 + 2 = 9 dias.
 
-| Oferta inicial | Frete | Prazo |
-| --- | ---: | ---: |
-| Rota Serena | R$ 15,24 | 9 dias |
-| Via Cedro | R$ 18,24 | 7 dias |
-| Ponte Azul | R$ 24,72 | 5 dias |
-| Vento Sul | R$ 34,08 | 4 dias |
-
-A resposta HTTP 201 inclui `id`, `criadaEmUtc`, os pesos, os acréscimos e a lista `opcoes`. O cabeçalho `Location` aponta para a cotação salva. Os campos `maisBarata` e `maisRapida` indicam todas as vencedoras, inclusive em empates. A ordenação é crescente. O segundo critério desempata o primeiro e o ID desempata opções iguais.
+O cabeçalho `Location` aponta para a cotação salva. Os campos `maisBarata` e `maisRapida` indicam todas as vencedoras, inclusive em empates. A ordenação é crescente. O segundo critério desempata o primeiro e o ID desempata opções iguais.
 
 Os CEPs aceitam oito dígitos com hífen opcional após o quinto. O simulador verifica apenas o formato. Informe peso entre 0,001 e 999999,999 kg (até três casas decimais) e cada dimensão entre 0,01 e 300 cm (até duas casas). Dados ou ordenação inválidos retornam 400. Sem empresas ativas ou com prazo final acima do limite de um inteiro, a API retorna 409.
 
@@ -124,7 +171,7 @@ Cada POST válido cria uma nova cotação. O EF Core salva os dados da encomenda
 | Consulta | Resultado |
 | --- | --- |
 | `GET /api/cotacoes` | Lista as últimas 20 cotações, da mais recente para a mais antiga. |
-| `GET /api/cotacoes?pagina=2&tamanho=10` | Consulta a segunda página de dez registros. A página começa em 1 e o tamanho varia de 1 a 100. |
+| `GET /api/cotacoes?pagina=2&tamanho=10` | Consulta a segunda página de dez registros. A página varia de 1 a 1.000.000 e o tamanho varia de 1 a 100. |
 | `GET /api/cotacoes/{id}` | Retorna os dados da encomenda e as ofertas originais, por preço. Aceita `?ordenarPor=prazo`. |
 
 Use o ID devolvido pelo POST. Uma página vazia retorna `[]`, um ID inexistente retorna 404 e parâmetros inválidos retornam 400. Para comparar novamente as mesmas ofertas, consulte o detalhe por GET. Repetir o POST simula outra entrega com as tarifas atuais.
@@ -133,13 +180,7 @@ O resumo inclui a quantidade de ofertas, o menor preço e o menor prazo. Esses d
 
 ## Transportadoras
 
-| Método | Rota | Resultado |
-| --- | --- | --- |
-| GET | `/api/transportadoras` | Lista por nome. Use `?ativa=true` ou `?ativa=false` para filtrar. |
-| GET | `/api/transportadoras/{id}` | Consulta uma empresa, inclusive inativa. |
-| POST | `/api/transportadoras` | Cria uma empresa ativa e retorna 201 com o endereço no cabeçalho Location. |
-| PUT | `/api/transportadoras/{id}` | Substitui os quatro campos de cadastro e preserva a situação atual. |
-| PATCH | `/api/transportadoras/{id}/situacao` | Recebe `{"ativa":false}` para desativar ou `{"ativa":true}` para reativar. |
+Use `GET /api/transportadoras?ativa=true` para listar as empresas disponíveis ou `?ativa=false` para as desativadas. Sem o filtro, a API retorna todas.
 
 Exemplo para POST e PUT no [Swagger](http://127.0.0.1:5080/swagger/index.html)
 
@@ -152,13 +193,26 @@ Exemplo para POST e PUT no [Swagger](http://127.0.0.1:5080/swagger/index.html)
 }
 ```
 
+Exemplo de resposta HTTP 201 para um novo cadastro. O ID é ilustrativo.
+
+```json
+{
+  "id": 5,
+  "nome": "Serra Express",
+  "tarifaBase": 12.50,
+  "valorPorKg": 2.30,
+  "prazoBaseDias": 4,
+  "ativa": true
+}
+```
+
 Use o ID retornado pelo POST nas próximas chamadas. O nome é obrigatório, único e limitado a 100 caracteres. Cada tarifa aceita de R$ 0 a R$ 99.999.999,99 com até duas casas decimais. Pelo menos uma deve ser positiva. O prazo é um número inteiro de dias a partir de 1.
 
 O servidor responde com 400 para dados inválidos, 404 para um ID inexistente e 409 para nome duplicado. O cadastro permanece disponível para consulta após a desativação.
 
 ## Validação e respostas de erro
 
-A API usa `application/problem+json`. Leia `title` para obter a mensagem em português e `errors` para associar as correções aos campos. O identificador `traceId` distingue a requisição. Em particular, o conflito de nome duplicado agora usa `title` em vez de `mensagem`.
+A API usa `application/problem+json`. Leia `title` para obter a mensagem em português e `errors` para associar as correções aos campos. O identificador `traceId` distingue a requisição.
 
 Para reproduzir no Swagger, envie o exemplo de cotação com `pesoKg` igual a zero. Abaixo estão os principais campos da resposta HTTP 400.
 
@@ -181,26 +235,6 @@ Para reproduzir no Swagger, envie o exemplo de cotação com `pesoKg` igual a ze
 | 415 | Formato de corpo incompatível | Envie JSON com `Content-Type: application/json`. |
 | 500 | Falha interna inesperada | Consulte os logs locais da API. |
 | 503 | Falha de acesso ao SQL Server | Confira `docker compose ps`, a configuração de conexão e `GET /api/status`. |
-
-## Análise de fretes com SQL
-
-O arquivo [03-analise.sql](sql/03-analise.sql) consulta o histórico sem alterar os registros. Com o banco local em execução, rode na raiz do projeto pelo PowerShell.
-
-```powershell
-docker compose exec -T banco sh -c 'export SQLCMDPASSWORD=$MSSQL_SA_PASSWORD; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d FreteSim -W -i /scripts/03-analise.sql'
-```
-
-Também é possível abrir o arquivo em um cliente SQL conectado ao banco `FreteSim`. Para obter uma amostra em uma instalação nova, faça duas simulações pelo Swagger. Use o exemplo de cotação acima e depois repita com peso de 7 kg e destino `01002000`.
-
-| Consulta | O que observar |
-| --- | --- |
-| 1. Volume de cotações | Cada solicitação conta uma vez, independentemente do número de ofertas. |
-| 2. Preços das ofertas | Total de opções, média, mínimo e máximo em reais. |
-| 3. Comparação por empresa | Quantidade de cotações com participação, preço médio e prazo médio, em ordem crescente de preço médio. |
-| 4. Média dos menores preços | Usa um único valor por cotação com ofertas, mesmo em caso de empate. |
-| 5. Ofertas mais baratas | Exibe todas as empresas empatadas pelo menor preço em cada simulação, com o nome e o prazo da época. |
-
-Com apenas as duas simulações sugeridas e as quatro transportadoras iniciais, a média das oito ofertas é R$ 27,21. Escolhendo o menor preço de cada cotação, a média é R$ 19,22. São valores simulados. O sistema não registra contratação ou pagamento. Compare as médias das empresas levando em conta o número e o perfil das encomendas atendidas.
 
 ## Modelo relacional
 
@@ -229,16 +263,54 @@ O script de preparação já executa estes passos no Docker. O esquema é mantid
 3. Execute [02-verificar.sql](sql/02-verificar.sql) com os cadastros iniciais intactos. O teste simula uma oferta e altera a empresa. A consulta deve mostrar Rota Nova no cadastro atual e Rota Serena na oferta original, com R$ 19,90 e 7 dias. O preço é ilustrativo.
 4. Rode `SELECT * FROM dbo.Transportadoras;` e confira que o teste desfez a alteração. O SQL Server pode reservar números de ID mesmo quando a transação é desfeita.
 
-## Roteiro
+## Análise de fretes com SQL
 
-1. Preparar o ambiente e a solução .NET.
-2. Modelar transportadoras, cotações e resultados.
-3. Conectar a API ASP.NET Core ao SQL Server com EF Core e configurar Swagger.
-4. Cadastrar e editar transportadoras, tarifas, prazos e situação de atividade.
-5. Calcular e comparar fretes por preço e prazo.
-6. Salvar e consultar o histórico com os valores originais de cada simulação.
-7. Revisar validações e respostas de erro HTTP.
-8. Analisar volume de cotações e preços médios com SQL.
-9. Consumir a API com HTML, CSS e JavaScript após validar o back-end.
-10. Testar as regras com xUnit e revisar os fluxos completos.
-11. Documentar a execução, os endpoints, os exemplos e as limitações.
+O arquivo [03-analise.sql](sql/03-analise.sql) consulta o histórico sem alterar os registros. Com o banco local em execução, rode na raiz do projeto pelo PowerShell.
+
+```powershell
+docker compose exec -T banco sh -c 'export SQLCMDPASSWORD=$MSSQL_SA_PASSWORD; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d FreteSim -W -i /scripts/03-analise.sql'
+```
+
+Também é possível abrir o arquivo em um cliente SQL conectado ao banco `FreteSim`. Para obter uma amostra em uma instalação nova, faça duas simulações pelo Swagger. Use o exemplo de cotação acima e depois repita com peso de 7 kg e destino `01002000`.
+
+| Consulta | O que observar |
+| --- | --- |
+| 1. Volume de cotações | Cada solicitação conta uma vez, independentemente do número de ofertas. |
+| 2. Preços das ofertas | Total de opções, média, mínimo e máximo em reais. |
+| 3. Comparação por empresa | Quantidade de cotações com participação, preço médio e prazo médio, em ordem crescente de preço médio. |
+| 4. Média dos menores preços | Usa um único valor por cotação com ofertas, mesmo em caso de empate. |
+| 5. Ofertas mais baratas | Exibe todas as empresas empatadas pelo menor preço em cada simulação, com o nome e o prazo da época. |
+
+Com apenas as duas simulações sugeridas e as quatro transportadoras iniciais, a média das oito ofertas é R$ 27,21. Escolhendo o menor preço de cada cotação, a média é R$ 19,22. São valores simulados. O sistema não registra contratação ou pagamento. Compare as médias das empresas levando em conta o número e o perfil das encomendas atendidas.
+
+## Testes automatizados
+
+Na raiz do projeto, com o SDK do .NET 10, execute os testes em memória. A primeira execução restaura os pacotes NuGet. A suíte dispensa Docker, SQL Server, credenciais e servidor HTTP.
+
+```sh
+dotnet test -c Release
+```
+
+Os 30 casos estão organizados em três arquivos.
+
+| Arquivo | Casos | Regras verificadas |
+| --- | ---: | --- |
+| [CalculadoraFreteTests.cs](FreteSim.Tests/CalculadoraFreteTests.cs) | 8 | Peso real e cubado, zonas, tarifas, arredondamento, valor mínimo e limite de prazo |
+| [ComparacaoTests.cs](FreteSim.Tests/ComparacaoTests.cs) | 6 | Menor preço e prazo, ordenação, empates e lista vazia |
+| [ValidacaoTests.cs](FreteSim.Tests/ValidacaoTests.cs) | 16 | Peso, dimensões, CEPs, tarifas e situação da transportadora |
+
+Para executar somente os cenários que verificam como o peso altera a oferta mais barata, use `dotnet test -c Release --filter "FullyQualifiedName~PesoDefineMenorPreco"`. Para gerar o relatório de cobertura em `FreteSim.Tests/TestResults`, use `dotnet test -c Release --collect:"XPlat Code Coverage"`.
+
+A suíte testa o serviço de cálculo e as validações dos DTOs. As verificações de HTTP, persistência e navegador são separadas. Se o Windows indicar que o executável está em uso, encerre a instância da API com Ctrl+C antes de recompilar na mesma configuração.
+
+## Limitações e melhorias possíveis
+
+- **Simulação local.** Os CEPs definem zonas fictícias. Não há consulta de endereço, contratação, pagamento ou rastreamento. Uma integração futura poderia consultar cobertura e tarifas de provedores reais.
+- **Acesso compartilhado.** A aplicação não tem autenticação. Qualquer pessoa com acesso à instância pode consultar o histórico e alterar cadastros. Mantenha a configuração local. Uma implantação compartilhada exigiria controle de acesso e revisão das configurações do banco.
+- **Uma modalidade por empresa.** Para oferecer serviços econômico e expresso da mesma empresa, seria necessário incluir a modalidade no modelo e na chave única das ofertas.
+- **Histórico.** O preço e o prazo originais ficam preservados. Para reproduzir cada cálculo antigo seria necessário versionar tarifas e regras.
+- **Testes.** Uma próxima melhoria seria automatizar o fluxo de criação e leitura do histórico em uma base SQL Server isolada.
+
+## Uso de inteligência artificial
+
+Defini o escopo, as tecnologias e a sequência de desenvolvimento. Usei o Codex para gerar e revisar código, preparar o ambiente, escrever e executar testes, investigar erros e produzir documentação. As regras de preço são fictícias. Os exemplos podem ser conferidos pelo Swagger, pelas consultas SQL e pela suíte xUnit.
