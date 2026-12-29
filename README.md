@@ -2,7 +2,7 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 9 de 11** — A interface responsiva consome a API em C# para comparar ofertas e consultar o histórico salvo no SQL Server.
+**Em desenvolvimento · Etapa 10 de 11** — A interface responsiva consome a API em C# para comparar ofertas e consultar o histórico salvo no SQL Server. A suíte xUnit verifica o cálculo e as validações.
 
 ![Simulador FreteSim com empate no menor preço e destaque para a entrega mais rápida](docs/simulador.png)
 
@@ -50,6 +50,26 @@ Abra o [Swagger](http://127.0.0.1:5080/swagger/index.html) em Development ou con
 ```
 
 Se a consulta ao SQL Server falhar, a API retorna HTTP 503. Verifique `docker compose ps` e os logs da API. Para encerrar, pressione Ctrl+C no terminal da API e rode `docker compose stop`. Os dados permanecem no volume.
+
+## Testes automatizados
+
+Na raiz do projeto, com o SDK do .NET 10, execute os testes em memória. A primeira execução restaura os pacotes NuGet. A suíte dispensa Docker, SQL Server, credenciais e servidor HTTP.
+
+```sh
+dotnet test -c Release
+```
+
+Os 30 casos estão organizados em três arquivos.
+
+| Arquivo | Casos | Regras verificadas |
+| --- | ---: | --- |
+| [CalculadoraFreteTests.cs](FreteSim.Tests/CalculadoraFreteTests.cs) | 8 | Peso real e cubado, zonas, tarifas, arredondamento, valor mínimo e limite de prazo |
+| [ComparacaoTests.cs](FreteSim.Tests/ComparacaoTests.cs) | 6 | Menor preço e prazo, ordenação, empates e lista vazia |
+| [ValidacaoTests.cs](FreteSim.Tests/ValidacaoTests.cs) | 16 | Peso, dimensões, CEPs, tarifas e situação da transportadora |
+
+Para executar somente os cenários que verificam como o peso altera a oferta mais barata, use `dotnet test -c Release --filter "FullyQualifiedName~PesoDefineMenorPreco"`. Para gerar o relatório de cobertura em `FreteSim.Tests/TestResults`, use `dotnet test -c Release --collect:"XPlat Code Coverage"`.
+
+A suíte testa o serviço de cálculo e as validações dos DTOs. As verificações de HTTP, persistência e navegador são separadas. Se o Windows indicar que o executável está em uso, encerre a instância da API com Ctrl+C antes de recompilar na mesma configuração.
 
 ## Interface web
 
