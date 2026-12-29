@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FreteSim · Simulador de frete</title>
+    <link rel="icon" href="marca.svg" />
+    <link rel="stylesheet" href="estilo.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <svg class="simbolos" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="caixa" viewBox="0 0 24 24">
+        <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4" />
+      </symbol>
+      <symbol id="relogio" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="passado" viewBox="0 0 24 24">
+        <path d="M3 4v5h5M3.6 9a9 9 0 1 1 .2 7M12 7v5l3 2" />
+      </symbol>
+      <symbol id="seta" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="externo" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+      <symbol id="trocar" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4" /></symbol>
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.5" />
+      </symbol>
+      <symbol id="caminhao" viewBox="0 0 24 24">
+        <path d="M3 17H2V5h12v12H7m7-9h4l4 5v4h-2m-6 0h2" />
+        <circle cx="5" cy="18" r="2" />
+        <circle cx="18" cy="18" r="2" />
+      </symbol>
+      <symbol id="codigo" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18" /></symbol>
+      <symbol id="raio" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7z" /></symbol>
+      <symbol id="etiqueta" viewBox="0 0 24 24">
+        <path d="M3 3h10l9 9-10 10-9-9z" />
+        <circle cx="8" cy="8" r="1.2" />
+      </symbol>
+      <symbol id="lixeira" viewBox="0 0 24 24">
+        <path d="M3 6h18m-13 0V3h8v3M5 6l1 15h12l1-15m-9 4v7m4-7v7" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="largura topo">
+        <a class="marca" href="#simulador"
+          ><img src="marca.svg" width="40" alt="" />Frete<span>Sim</span></a
+        >
+        <nav aria-label="Principal">
+          <a href="#simulador"
+            ><svg><use href="#caixa" /></svg>Simulador</a
+          >
+          <a href="#historico"
+            ><svg><use href="#passado" /></svg>Histórico</a
+          >
+        </nav>
+        <a class="api" href="/swagger/index.html" target="_blank" rel="noopener" hidden
+          ><svg><use href="#codigo" /></svg>Swagger<svg><use href="#externo" /></svg
+        ></a>
+      </div>
+    </header>
+    <main class="largura">
+      <div class="banner">
+        <div>
+          <h1>Simulador de frete</h1>
+          <p id="descricao">Compare preços e prazos de entrega em uma só consulta.</p>
+        </div>
+        <img src="estrada.svg" alt="" />
+      </div>
+      <p id="aviso" role="alert" hidden></p>
+      <section id="cotador" aria-label="Simulador de frete">
+        <form id="formulario" class="painel" novalidate>
+          <div class="linha">
+            <h2>
+              <svg><use href="#caixa" /></svg>Dados da encomenda
+            </h2>
+            <button type="button" class="texto" id="limpar">
+              <svg><use href="#lixeira" /></svg>Limpar
+            </button>
+          </div>
+          <div class="ceps">
+            <label
+              >CEP de origem<span class="campo"
+                ><svg><use href="#pin" /></svg
+                ><input
+                  name="cepOrigem"
+                  inputmode="numeric"
+                  placeholder="00000-000"
+                  maxlength="9"
+                  required /></span
+            ></label>
+            <button
+              type="button"
+              id="inverter"
+              title="Inverter origem e destino"
+              aria-label="Inverter origem e destino"
+            >
+              <svg><use href="#trocar" /></svg>
+            </button>
+            <label
+              >CEP de destino<span class="campo"
+                ><svg><use href="#pin" /></svg
+                ><input
+                  name="cepDestino"
+                  inputmode="numeric"
+                  placeholder="00000-000"
+                  maxlength="9"
+                  required /></span
+            ></label>
+          </div>
+          <label
+            >Peso<span class="campo"
+              ><input name="pesoKg" inputmode="decimal" placeholder="0,00" required />kg</span
+            ></label
+          >
+          <div class="medidas">
+            <label
+              >Altura<span class="campo"
+                ><input name="alturaCm" inputmode="decimal" placeholder="0" required />cm</span
+              ></label
+            >
+            <label
+              >Largura<span class="campo"
+                ><input name="larguraCm" inputmode="decimal" placeholder="0" required />cm</span
+              ></label
+            >
+            <label
+              >Comprimento<span class="campo"
+                ><input name="comprimentoCm" inputmode="decimal" placeholder="0" required />cm</span
+              ></label
+            >
+          </div>
+          <button id="calcular" class="primario">
+            Calcular frete<svg><use href="#seta" /></svg>
+          </button>
+        </form>
+        <section class="painel resultados" aria-label="Resultados" aria-live="polite">
+          <div class="linha">
+            <h2>
+              <svg><use href="#caminhao" /></svg>Opções de frete
+            </h2>
+            <select id="ordem" aria-label="Ordenar opções por">
+              <option value="preco">Menor preço</option>
+              <option value="prazo">Menor prazo</option>
+            </select>
+          </div>
+          <div id="ofertas"></div>
+          <div id="resumo" hidden></div>
+        </section>
+      </section>
+      <section id="lista" class="painel" aria-label="Histórico" hidden>
+        <div class="linha">
+          <h2>
+            <svg><use href="#passado" /></svg>Cotações salvas
+          </h2>
+          <a href="#simulador" id="nova"
+            >Nova cotação <svg><use href="#seta" /></svg
+          ></a>
+        </div>
+        <div id="registros" aria-live="polite"></div>
+        <div class="paginacao">
+          <button id="anterior">Anterior</button><span id="pagina"></span
+          ><button id="proxima">Próxima</button>
+        </div>
+      </section>
+      <footer><span>FreteSim</span>Simulação com tarifas fictícias</footer>
+    </main>
+  </body>
+</html>

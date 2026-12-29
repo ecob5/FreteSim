@@ -2,7 +2,11 @@
 
 Simulador de fretes para comparar preços e prazos de transportadoras fictícias. A proposta é informar os CEPs, o peso e as dimensões de uma encomenda, comparar opções e consultar o histórico das simulações.
 
-**Em desenvolvimento · Etapa 8 de 11** — A API calcula e compara fretes, mantém o histórico no SQL Server e inclui consultas para analisar preços, prazos e participação das transportadoras.
+**Em desenvolvimento · Etapa 9 de 11** — A interface responsiva consome a API em C# para comparar ofertas e consultar o histórico salvo no SQL Server.
+
+![Simulador FreteSim com empate no menor preço e destaque para a entrega mais rápida](docs/simulador.png)
+
+[Visualizar a versão para celular](docs/celular.png)
 
 ## Ambiente local
 
@@ -46,6 +50,17 @@ Abra o [Swagger](http://127.0.0.1:5080/swagger/index.html) em Development ou con
 ```
 
 Se a consulta ao SQL Server falhar, a API retorna HTTP 503. Verifique `docker compose ps` e os logs da API. Para encerrar, pressione Ctrl+C no terminal da API e rode `docker compose stop`. Os dados permanecem no volume.
+
+## Interface web
+
+Depois de iniciar a aplicação, abra o [simulador](http://127.0.0.1:5080/) ou o [histórico](http://127.0.0.1:5080/#historico). O ASP.NET Core serve os arquivos de `FreteSim.Api/wwwroot` junto com a API. A interface usa HTML, CSS e JavaScript puro e dispensa instalação de pacotes no front-end.
+
+1. A tela inicial abre a última cotação salva. Em uma base vazia, escolha **Preencher exemplo** para experimentar.
+2. Edite os CEPs, peso e dimensões. O botão entre os CEPs inverte a rota. Aceitam-se vírgula e ponto como separador decimal, sem separador de milhares.
+3. Selecione **Calcular frete** para gravar uma nova cotação. O servidor identifica as ofertas mais baratas e rápidas, inclusive empates.
+4. Alterne entre **Menor preço** e **Menor prazo** para ordenar as ofertas já recebidas. Abra **Histórico** para consultar uma cotação anterior sem criar uma nova.
+
+Os dados locais são compartilhados entre quem usa essa instância. Use dados fictícios para demonstração. A fonte [Manrope](FreteSim.Api/wwwroot/fonts/OFL.txt) está incluída sob a SIL Open Font License 1.1.
 
 ## Simular um frete
 
